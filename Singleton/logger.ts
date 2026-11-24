@@ -1,61 +1,37 @@
-/**
- * SINGLETON PATTERN
- * -----------------
- * A creational design pattern that guarantees a class has ONLY ONE instance
- * and gives a single global access point to it (`Logger.getInstance()`).
- *
- * Benefit: every part of the app (booking, payment, confirmation...) writes
- * to the SAME logger, so all logs end up in one shared place instead of being
- * scattered across many separate Logger objects.
- *
- * How it's enforced:
- *   1. The constructor is `private` -> nobody outside can call `new Logger()`.
- *   2. The one instance is stored in a `private static` field.
- *   3. A `static getInstance()` method hands out that same instance every time.
- */
+// Singleton Pattern: only one Logger exists, and everyone shares it.
 
-// ===================== SINGLETON =====================
-
+// Singleton class
 class Logger{
-    /**
-     * The single shared instance.
-     * "Eager" initialization: it's created once, as soon as the class loads.
-     * `readonly` ensures it can never be replaced with another instance.
-     */
+    // The one shared instance, created when the class loads
     private static readonly instance: Logger = new Logger();
 
-    /** Shared state — every caller pushes into this same array. */
+    // Shared list of log messages
     private logs: string[] = [];
 
-    /** Private constructor: blocks `new Logger()` from outside the class. */
+    // Private constructor: no one outside can call `new Logger()`
     private constructor(){}
 
-    /** Global access point — always returns the same Logger object. */
+    // Returns the same Logger every time
     static getInstance(): Logger {
-        // "Lazy" alternative: create the instance only on first use.
-        // (Would require removing `readonly` and the `= new Logger()` above.)
+        // Lazy version (create on first use instead):
         // if (!Logger.instance){
         //     Logger.instance = new Logger();
         // }
         return Logger.instance;
     }
 
-    /** Adds a message to the shared log list. */
+    // Add a message
     log(msg: string): void{
         this.logs.push(msg);
     }
 
-    /** Prints every message logged so far (from all services). */
+    // Print all messages
     showlogs(): void{
         console.log(this.logs);
     }
 }
 
-// ===================== CLIENTS =====================
-// Different services each call `Logger.getInstance()`. Even though the field
-// names differ (booking / payment / final), they all point to the SAME object.
-
-/** Booking service: logs when a booking is created. */
+// Client: booking service uses the shared logger
 class BookingServices{
     private booking = Logger.getInstance();
 
@@ -64,7 +40,7 @@ class BookingServices{
     }
 }
 
-/** Payment service: logs when a payment succeeds. */
+// Client: payment service uses the same logger
 class PaymentServices{
     private payment = Logger.getInstance();
 
@@ -74,7 +50,7 @@ class PaymentServices{
 
 }
 
-/** Confirmation service: logs when a booking is confirmed. */
+// Client: confirmation service uses the same logger
 class Confirmation{
     private final = Logger.getInstance();
 
@@ -83,24 +59,21 @@ class Confirmation{
     }
 }
 
-// ===================== CLIENT CODE =====================
-
+// Usage
 const b1 = new BookingServices();
 
 const p1 = new PaymentServices();
 
 const c1 = new Confirmation();
 
-// Each service writes to the one shared logger.
 b1.book()
 p1.pay();
 c1.confirm();
 
 
-// Fetching the logger again returns the SAME instance, so it sees all 3 logs.
+// Same logger, so it has all 3 logs
 const log =  Logger.getInstance();
 
-log.showlogs();   // -> [ 'Created a new booking', 'Payment Successfully Completed....', 'Booking Confimed!!' ]
+log.showlogs();
 
-// Proof it's a singleton: true, both variables reference one object.
-// console.log(Logger.getInstance() === log);
+// console.log(Logger.getInstance() === log);   // true

@@ -1,72 +1,48 @@
-/*
- * OBSERVER PATTERN (behavioral)
- * ------------------------------------------------------------------
- * Idea: one object (the SUBJECT) keeps a list of other objects (the
- * OBSERVERS). Whenever the subject's state changes, it automatically
- * tells every observer on that list. The subject never needs to know
- * what the observers actually do; it only knows they have update().
- *
- * Real-world analogy: a YouTube channel (subject) and its subscribers
- * (observers). Upload a video -> every subscriber gets notified.
- *
- * In this file:
- *   Subject  -> WeatherStation      (owns the temperature)
- *   Observer -> TemperatureDisplay, Fan  (react when it changes)
- */
+// Observer Pattern: when the subject changes, all its observers get notified.
 
-// ===================== Interfaces (the "contracts") =====================
-
-// Anything that can be watched must let observers subscribe, unsubscribe,
-// and must be able to notify all of them.
+// Subject interface: lets observers subscribe, unsubscribe and get notified
 interface Subject {
-    registerObserver(o: Observer): void;   // subscribe
-    removeObserver(o: Observer): void;     // unsubscribe
-    notifyObservers(): void;               // broadcast the change
+    registerObserver(o: Observer): void;
+    removeObserver(o: Observer): void;
+    notifyObservers(): void;
 }
 
-// Anything that wants to watch a Subject only needs one method.
-// The subject "pushes" the new value in as the argument.
+// Observer interface: every observer must have update()
 interface Observer {
     update(temp: number): void;
 }
 
-// ========================= Concrete Subject =========================
-
+// Concrete subject: holds the temperature and the list of observers
 class WeatherStation implements Subject {
-    private observers: Observer[];   // everyone currently subscribed
-    private temperature: number;     // the state the observers care about
+    private observers: Observer[];
+    private temperature: number;
 
     constructor() {
         this.observers = [];
         this.temperature = 0;
     }
 
-    // Take an observer off the list so it stops getting updates.
+    // Unsubscribe an observer (skip if it was never added)
     removeObserver(o: Observer): void {
         let index = this.observers.indexOf(o);
-        // indexOf returns -1 if `o` was never registered. splice(-1, 1) would
-        // then remove the LAST observer by mistake, so guard against it.
         if (index !== -1) {
             this.observers.splice(index, 1);
         }
     }
 
-    // Loop over every subscriber and hand it the latest temperature.
-    // This is the heart of the pattern: the station doesn't care whether
-    // it's talking to a display, a fan, or something added next year.
+    // Send the new temperature to every observer
     notifyObservers(): void {
         for (let observer of this.observers) {
             observer.update(this.temperature);
         }
     }
 
-    // Add an observer to the list.
+    // Subscribe an observer
     registerObserver(o: Observer): void {
         this.observers.push(o);
     }
 
-    // The only way the state changes. Updating the value and notifying
-    // happen together, so observers can never miss a change.
+    // Change the temperature and notify everyone
     setTemperature(temp: number): void {
         console.log("Temperature has Changed!!!");
         this.temperature = temp;
@@ -74,37 +50,33 @@ class WeatherStation implements Subject {
     }
 }
 
-// ========================= Concrete Observers =========================
-
-// Observer #1: a screen that shows the temperature.
+// Concrete observer: a display that shows the temperature
 class TemperatureDisplay implements Observer {
-    // Keeping a reference to the subject lets this observer unsubscribe
-    // itself later, e.g. this.subject.removeObserver(this).
     private subject: Subject;
 
-    constructor(weatherStation: Subject) {
-        this.subject = weatherStation;
-        weatherStation.registerObserver(this);   // subscribe on creation
-    }
-
-    // Called by WeatherStation.notifyObservers() on every change.
-    // (Tip: print `temperature` here to actually display the new value.)
-    update(temperature: number) {
-        console.log("Updating the Temperature!!")
-    }
-}
-
-// Observer #2: a fan that reacts differently to the SAME notification.
-// Each observer decides for itself what a change means.
-class Fan implements Observer {
-    private subject: Subject;
-
+    // Subscribes itself when created
     constructor(weatherStation: Subject) {
         this.subject = weatherStation;
         weatherStation.registerObserver(this);
     }
 
-    // Only acts when it's hot; ignores the update otherwise.
+    // Runs every time the temperature changes
+    update(temperature: number) {
+        console.log("Updating the Temperature!!")
+    }
+}
+
+// Concrete observer: a fan that turns on when it's hot
+class Fan implements Observer {
+    private subject: Subject;
+
+    // Subscribes itself when created
+    constructor(weatherStation: Subject) {
+        this.subject = weatherStation;
+        weatherStation.registerObserver(this);
+    }
+
+    // Turns on only above 25 degrees
     update(temperature: number): void {
         if (temperature > 25) {
             console.log("Its Hot!!! Im turning ONNNNNN");
@@ -112,19 +84,11 @@ class Fan implements Observer {
     }
 }
 
-// ============================== Usage ==============================
-
+// Usage
 let weatherstation = new WeatherStation();
 
-// Creating the observers subscribes them automatically (see constructors).
 let tempDisplay = new TemperatureDisplay(weatherstation);
 let fan = new Fan(weatherstation);
 
-weatherstation.setTemperature(20);
-// Temperature has Changed!!!
-// Updating the Temperature!!          <- display reacts; fan stays off (20 <= 25)
-
-weatherstation.setTemperature(26);
-// Temperature has Changed!!!
-// Updating the Temperature!!
-// Its Hot!!! Im turning ONNNNNN       <- now the fan reacts too
+weatherstation.setTemperature(20);   // display updates, fan stays off
+weatherstation.setTemperature(26);   // display updates, fan turns on

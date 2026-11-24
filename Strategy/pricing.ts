@@ -1,30 +1,35 @@
+// Strategy Pattern: swap the pricing rule at runtime without changing the calculator.
+
 interface Booking { type: string; hours: number; days: number; }
 interface Parking { hourlyRate: number; dailyRate: number; monthlyRate: number; }
 
-// Strategy interface
+// Strategy interface: every pricing rule must have calculate()
 interface PricingStrategy {
   calculate(booking: Booking, parking: Parking): number;
 }
 
-// Concrete strategies
+// Concrete strategy: charge per hour
 class HourlyPricing implements PricingStrategy {
   calculate(b: Booking, p: Parking) {
     return Math.ceil(b.hours) * p.hourlyRate;          // a part-hour is charged as a full hour
   }
 }
 
+// Concrete strategy: charge per day
 class DailyPricing implements PricingStrategy {
   calculate(b: Booking, p: Parking) {
     return b.days * p.dailyRate;
   }
 }
 
+// Concrete strategy: flat monthly price
 class MonthlyPricing implements PricingStrategy {
   calculate(_b: Booking, p: Parking) {
     return p.monthlyRate;                               // flat fee
   }
 }
 
+// Concrete strategy: wraps another strategy and adds a 1.5x surge
 class WeekendSurgePricing implements PricingStrategy {
   constructor(private base: PricingStrategy, private multiplier = 1.5) {}
   calculate(b: Booking, p: Parking) {
@@ -32,7 +37,7 @@ class WeekendSurgePricing implements PricingStrategy {
   }
 }
 
-// Context
+// Context: picks a strategy and uses it
 class PriceCalculator {
   private strategies: Record<string, PricingStrategy> = {
     hourly:  new HourlyPricing(),
@@ -50,6 +55,7 @@ class PriceCalculator {
   }
 }
 
+// True on Saturday or Sunday
 function isWeekend() {
   const d = new Date().getDay();
   return d === 0 || d === 6;
