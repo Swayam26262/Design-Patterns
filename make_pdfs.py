@@ -788,11 +788,361 @@ stop();   // display unsubscribes
     return s
 
 
+# ======================================================================
+#                              ADAPTER
+# ======================================================================
+def adapter():
+    C = lambda t: f"<font face='Courier'>{t}</font>"
+    s = [Paragraph("Adapter Pattern", H1),
+         Paragraph("Structural pattern &middot; “Make it fit without changing it”", SUB),
+         callout("Adapter wraps a class whose methods <b>don't match</b> what your code expects, and exposes the "
+                 "<b>interface your code already uses</b>. Neither side has to change.", "idea"),
+         h2("1. The real-world analogy"),
+         p("You fly from India to the UK with your laptop charger. The UK socket has a different shape. You don't "
+           "rewire the hotel wall, and you don't cut the plug off your charger. You buy a small <b>travel adapter</b>: "
+           "one side fits the UK socket, the other side fits your Indian plug. The socket is the <b>adaptee</b>, your "
+           "plug is the <b>client</b>, and the little plastic block in the middle is the <b>adapter</b>."),
+         h2("2. The picture")]
+    d = Drawing(170 * mm, 80 * mm)
+    box(d, 5, 165, 130, 44, "ParkingBooking\n(client)\nbookParking(500)", LBLUE, BLUE, 9.5)
+    box(d, 190, 170, 160, 36, "PaymentProcessor (target)\npay(amount)", LPURP, PURP, 9.5)
+    arrow(d, 135, 188, 190, 188, "calls", PURP)
+    box(d, 150, 90, 120, 40, "RazorpayPayment\nalready has pay()", LGREEN, GREEN, 9)
+    box(d, 300, 90, 140, 40, "StripeAdapter\npay(rupees)", LAMBER, AMBER, 9.5)
+    arrow(d, 210, 130, 250, 170, None, GREEN, dash=[3, 2])
+    arrow(d, 370, 130, 300, 170, "implements", AMBER, dash=[3, 2], lx=28)
+    box(d, 300, 10, 140, 40, "Stripe (adaptee)\nmakePayment(paise)", LRED, RED, 9.5)
+    arrow(d, 370, 90, 370, 50, "rupees x 100", AMBER, lx=-34, ly=-2)
+    label(d, 5, 130, "Client never sees Stripe.", 8.5, INK, "start", "Helvetica-Oblique")
+    label(d, 5, 117, "It only calls pay(amount).", 8.5, INK, "start", "Helvetica-Oblique")
+    label(d, 5, 50, "pay(500)", 8.5, AMBER, "start", "Courier")
+    label(d, 5, 38, "  -> makePayment(50000)", 8.5, RED, "start", "Courier")
+    label(d, 5, 20, "Different name, different unit,", 8.5, INK, "start", "Helvetica-Oblique")
+    label(d, 5, 8, "fixed in one place.", 8.5, INK, "start", "Helvetica-Oblique")
+    s += [d, Paragraph("Razorpay already fits, so it plugs in directly. Stripe doesn't, so it goes through the adapter.", CAP)]
+
+    s += [KeepTogether([h2("3. Without vs. with Adapter"),
+          code("""
+class ParkingBooking {
+  bookParking(amount: number, gateway: string) {
+    if (gateway === "razorpay") {
+      razorpay.pay(amount);
+    } else if (gateway === "stripe") {
+      stripe.makePayment(amount * 100);   // Stripe wants paise
+    }
+    // Every new gateway = another branch here, with its own quirks.
+    // Booking logic now knows about every SDK's method names and units.
+  }
+}
+""", "Without Adapter: booking code knows every SDK")]),
+          p("With Adapter, the booking code talks to <b>one interface</b>. Each SDK's quirks (method name, units, "
+            "response shape) live inside its own adapter. Swapping or adding a gateway never touches the booking code."),
+          h2("4. The four roles"),
+          table([["Role", "In your code", "Job"],
+                 ["Target", C("PaymentProcessor"), "The interface your app wants: " + C("pay(amount)") + "."],
+                 ["Adaptee", C("Stripe"), "Existing / third-party class you can't or don't want to change. "
+                  "Has " + C("makePayment(paise)") + " instead."],
+                 ["Adapter", C("StripeAdapter"), "Implements the target, holds an adaptee, and translates each call."],
+                 ["Client", C("ParkingBooking"), "Uses only the target interface. Doesn't know adapters exist."]],
+                [26, 46, 98]),
+          KeepTogether([h2("5. TypeScript code (from your project)"),
+          code("""
+interface PaymentProcessor {                  // Target
+  pay(amount: number): void;
+}
+
+class Stripe {                                // Adaptee (third-party)
+  makePayment(amountInPaise: number): void {
+    console.log(`Paid Rs ${amountInPaise / 100} using Stripe`);
+  }
+}
+
+class StripeAdapter implements PaymentProcessor {   // Adapter
+  constructor(private stripe: Stripe) {}
+  pay(amount: number): void {
+    this.stripe.makePayment(amount * 100);    // translate name + unit
+  }
+}
+
+class ParkingBooking {                        // Client
+  constructor(private payment: PaymentProcessor) {}
+  bookParking(amount: number) {
+    console.log("Booking parking...");
+    this.payment.pay(amount);
+    console.log("Booking successful!");
+  }
+}
+
+new ParkingBooking(new RazorpayPayment()).bookParking(500);
+new ParkingBooking(new StripeAdapter(new Stripe())).bookParking(500);
+""", "Adapter/adapter.ts (shortened)")]),
+          h2("6. Backend to frontend (Adapter/fullstack)"),
+          p("The " + C("fullstack") + " folder runs the same idea as a tiny web app. Run "
+            + C("npx tsx server.ts") + " inside it and open " + C("http://localhost:3000") + "."),
+          h3("a) What's a REST API?"),
+          p("The browser and the server are separate programs. A <b>REST API</b> is how they talk: the browser sends an "
+            "HTTP request to a URL, the server replies with JSON. A request has a <b>method</b> (" + C("GET") +
+            " = give me something, " + C("POST") + " = do something), a <b>URL</b> (" + C("/api/book") +
+            ") and a <b>body</b> (the data, e.g. " + C("{ amount: 500, gateway: 'stripe' }") + ")."),
+          h3("b) What's a controller?"),
+          p("The function that handles one request. Like a receptionist, it: (1) <b>reads</b> the request, "
+            "(2) <b>checks</b> the input, (3) <b>calls</b> the real logic, (4) <b>sends</b> the response. "
+            "It doesn't do the payment itself."),
+          h3("c) How the layers stack up")]
+    d = Drawing(170 * mm, 30 * mm)
+    names = [("Browser", "fetch()"), ("Route", "/api/book"), ("Controller", "req -> res"),
+             ("Service", "bookParking()"), ("Adapter", "StripeAdapter"), ("SDK", "Stripe")]
+    fills = [(GREY, INK), (LBLUE, BLUE), (LBLUE, BLUE), (LGREEN, GREEN), (LAMBER, AMBER), (LRED, RED)]
+    for i, ((n, sub), (f, st)) in enumerate(zip(names, fills)):
+        x = 2 + i * 80
+        box(d, x, 30, 68, 36, n + "\n" + sub, f, st, 8.5)
+        if i < 5: arrow(d, x + 68, 48, x + 80, 48)
+    label(d, 240, 10, "the same { gateway, transactionId, amount, success } JSON goes back for every gateway",
+          8, INK, font="Helvetica-Oblique")
+    s += [d,
+          code("""
+class StripeAdapter implements PaymentProcessor {
+  private sdk = new StripeSDK();
+  pay(amount: number): PaymentResult {
+    const res = this.sdk.charge({ cents: amount * 100, currency: "inr" });
+    return {                                  // Stripe's shape -> our shape
+      gateway: "Stripe",
+      transactionId: res.chargeId,
+      amount: res.amountCents / 100,
+      success: res.paid,
+    };
+  }
+}
+
+const processors: Record<string, PaymentProcessor> = {
+  razorpay: new RazorpayAdapter(),
+  stripe: new StripeAdapter(),                // add a gateway = add one line
+};
+""", "Adapter/fullstack/server.ts (adapter part)"),
+          callout("In a real app the adapter converts <b>both ways</b>: your input into the SDK's format, and the "
+                  "SDK's response back into your format. That's why the frontend shows every gateway the same way.", "tip"),
+          table([["Layer", "Job", "In server.ts"],
+                 ["Route", "Matches a URL to a controller", C("if (req.url === '/api/book')")],
+                 ["Controller", "Reads request, validates, sends response", "the " + C("req.on('end', ...)") + " block"],
+                 ["Service", "Business logic", C("bookParking()")],
+                 ["Adapter", "Translates to / from third-party code", C("StripeAdapter") + ", " + C("RazorpayAdapter")]],
+                [28, 62, 80]),
+          h2("7. TypeScript vs. other OOP languages"),
+          h3("a) An adapter can just be a function"),
+          p("If the target is a single method, you don't need a class. A function that returns an object with the right "
+            "shape is an adapter too:"),
+          code("""
+const fromStripe = (stripe: Stripe): PaymentProcessor => ({
+  pay: (amount) => stripe.makePayment(amount * 100),
+});
+
+new ParkingBooking(fromStripe(new Stripe())).bookParking(500);
+""", "Function adapter (idiomatic TypeScript)"),
+          KeepTogether([h3("b) Structural typing: sometimes no adapter at all"),
+          callout("TypeScript checks <b>shape</b>, not names. If a third-party class already has a "
+                  + C("pay(amount: number)") + " method, it already <i>is</i> a " + C("PaymentProcessor") +
+                  ", even without " + C("implements") + ". In Java/C# you'd still need an adapter just to "
+                  "declare the interface.", "ts")]),
+          h3("c) Object adapter vs. class adapter"),
+          p("Your " + C("StripeAdapter") + " <b>holds</b> a Stripe object (composition): an <b>object adapter</b>. "
+            "Languages with multiple inheritance (C++, Python) can also write a <b>class adapter</b> that inherits from "
+            "both the target and the adaptee. TypeScript, Java and C# allow only one base class, so object adapters "
+            "are the norm, and they're usually the better choice anyway."),
+          table([["", "TypeScript", "Python", "Java / C#"],
+                 ["Adapter as a function", "Yes, common", "Yes", "Yes (lambdas) for 1-method interfaces"],
+                 ["Needs implements", "No (shape match)", "No (duck typing)", "Yes"],
+                 ["Class adapter possible", "No", "Yes (multiple inheritance)", "No"]], [42, 40, 44, 44]),
+          h2("8. Where it's used in real projects"),
+          table([["Real use", "What's being adapted"],
+                 ["Payment gateways (your example)", "Stripe, Razorpay, PayPal SDKs -> one " + C("PaymentProcessor")],
+                 ["SMS / email providers", "Twilio, MSG91, SendGrid -> one " + C("send(to, text)")],
+                 ["File storage", "AWS S3, Google Cloud Storage, local disk -> one " + C("upload(file)")],
+                 ["API response mapping", "A backend's " + C("snake_case") + " JSON -> the frontend's " + C("camelCase") + " models"],
+                 ["Database drivers / ORMs", "Prisma, TypeORM adapt MySQL, Postgres, SQLite to one query API"],
+                 ["Legacy code", "An old module with a clunky API wrapped behind a clean interface"]],
+                [62, 108]),
+          h2("9. When to use it (and when not)"),
+          h3("Use it when"),
+          *bullets(["you want to use a class whose interface <b>doesn't match</b> yours, and you <b>can't change it</b> "
+                    "(third-party SDK, legacy code)",
+                    "you may <b>swap providers</b> later (Stripe today, Razorpay tomorrow)",
+                    "you want to keep vendor-specific details out of your business logic"]),
+          h3("Avoid it when"),
+          *bullets(["you own both sides: just change one of them to match",
+                    "the interfaces already match (TypeScript's structural typing often makes this true)"]),
+          callout("<b>Adapter vs. Facade vs. Decorator:</b> Adapter <i>changes</i> an interface to one the client expects. "
+                  "Facade <i>simplifies</i> a whole complicated subsystem behind one easy interface. Decorator <i>keeps</i> "
+                  "the same interface and <i>adds behaviour</i>.", "warn"),
+          h2("10. Quick recap"),
+          *bullets(["<b>Goal:</b> make an incompatible class work with your code without changing either.",
+                    "<b>How:</b> a class that implements your interface and translates each call to the adaptee.",
+                    "<b>Full stack:</b> adapters live in the backend; the frontend only sees one consistent JSON shape.",
+                    "<b>TS difference:</b> often just a function; structural typing can make it unnecessary."])]
+    return s
+
+# ======================================================================
+#                              STATE
+# ======================================================================
+def state():
+    C = lambda t: f"<font face='Courier'>{t}</font>"
+    s = [Paragraph("State Pattern", H1),
+         Paragraph("Behavioral pattern &middot; “Same button, different behaviour”", SUB),
+         callout("State puts the behaviour for each situation (each <b>state</b>) in its <b>own class</b>. The object "
+                 "forwards every action to its current state, and the states <b>switch it to the next state</b> themselves.",
+                 "idea"),
+         h2("1. The real-world analogy"),
+         p("Think of your <b>phone's power button</b>. When the screen is off, pressing it wakes the phone. When it's "
+           "on the lock screen, pressing it turns the screen off. During a call, it mutes the ringer. Same button, "
+           "different result, depending on what the phone is <i>currently doing</i>. A <b>vending machine</b> works the same "
+           "way: “insert coin” means something different before and after you've picked an item."),
+         h2("2. The picture")]
+    d = Drawing(170 * mm, 72 * mm)
+    box(d, 10, 130, 110, 40, "IdleState\nwaiting", LBLUE, BLUE, 9.5)
+    box(d, 185, 130, 120, 40, "ItemSelectedState\nwaiting for money", LBLUE, BLUE, 9.5)
+    box(d, 365, 130, 110, 40, "HasMoneyState\nready to dispense", LBLUE, BLUE, 9.5)
+    box(d, 185, 25, 120, 40, "DispensingState\nbusy", LAMBER, AMBER, 9.5)
+    arrow(d, 120, 150, 185, 150, "selectItem()", GREEN)
+    arrow(d, 305, 150, 365, 150, "insertCoin()", GREEN)
+    arrow(d, 420, 130, 305, 50, "dispenseItem()", GREEN, lx=40)
+    arrow(d, 185, 45, 65, 130, "reset()", GREEN, lx=-28)
+    label(d, 240, 190, "VendingMachine.currentState points to exactly ONE of these at a time",
+          8.5, INK, font="Helvetica-Oblique")
+    label(d, 245, 5, "Any other action: print a message and stay in the same state.",
+          8.5, colors.HexColor("#6b7280"), font="Helvetica-Oblique")
+    s += [d, Paragraph("Each arrow is a " + C("context.setState(new NextState())") + " call inside a state class.", CAP)]
+
+    s += [KeepTogether([h2("3. Without vs. with State"),
+          code("""
+class VendingMachine {
+  state = "idle";
+
+  insertCoin(amount: number) {
+    if (this.state === "idle") console.log("Select an item first");
+    else if (this.state === "selected") { this.amount = amount; this.state = "paid"; }
+    else if (this.state === "paid") console.log("Money already inserted");
+    else if (this.state === "dispensing") console.log("Please wait");
+  }
+  selectItem(code: string)  { /* the same 4-way if/else again */ }
+  dispenseItem()            { /* ...and again */ }
+  // Add a "SoldOut" state? Edit EVERY method. Easy to miss one.
+}
+""", "Without State: every method switches on a string")]),
+          p("With State, each state is one class that answers all three actions for <i>its</i> situation. Adding a "
+            "new state means adding one class. The machine's own methods never change: they just delegate."),
+          h2("4. The three roles"),
+          table([["Role", "In your code", "Job"],
+                 ["State interface", C("MachineState"), "The actions every state must handle: "
+                  + C("selectItem") + ", " + C("insertCoin") + ", " + C("dispenseItem") + "."],
+                 ["Concrete states", C("IdleState") + ", " + C("ItemSelectedState") + ", " + C("HasMoneyState") + ", "
+                  + C("DispensingState"), "Each decides what an action means right now, and which state comes next."],
+                 ["Context", C("VendingMachine"), "Holds the data and " + C("currentState") +
+                  ". Its public methods just forward to the current state."]], [32, 58, 80]),
+          KeepTogether([h2("5. TypeScript code (from your project)"),
+          code("""
+interface MachineState {
+  selectItem(ctx: VendingMachine, itemCode: string): void;
+  insertCoin(ctx: VendingMachine, amount: number): void;
+  dispenseItem(ctx: VendingMachine): void;
+}
+
+class IdleState implements MachineState {
+  selectItem(ctx: VendingMachine, itemCode: string) {
+    ctx.setSelectedItem(itemCode);
+    ctx.setState(new ItemSelectedState());        // the state moves the machine on
+  }
+  insertCoin()   { console.log("Please select an item before inserting coins."); }
+  dispenseItem() { console.log("No item selected. Nothing to dispense."); }
+}
+// ItemSelectedState, HasMoneyState, DispensingState follow the same idea
+
+class VendingMachine {                            // Context
+  private currentState: MachineState = new IdleState();
+  setState(s: MachineState) { this.currentState = s; }
+
+  selectItem(code: string) { this.currentState.selectItem(this, code); }
+  insertCoin(amt: number)  { this.currentState.insertCoin(this, amt); }
+  dispenseItem()           { this.currentState.dispenseItem(this); }
+}
+
+const vm = new VendingMachine();
+vm.insertCoin(1);      // "Please select an item before inserting coins."
+vm.selectItem("A1");   // Idle -> ItemSelected
+vm.insertCoin(10);     // ItemSelected -> HasMoney
+vm.dispenseItem();     // HasMoney -> Dispensing -> Idle
+""", "State/state.ts (shortened)")]),
+          h3("Every action in every state"),
+          table([["State", "selectItem()", "insertCoin()", "dispenseItem()"],
+                 ["Idle", "<b>save item -> ItemSelected</b>", "“select an item first”", "“nothing to dispense”"],
+                 ["ItemSelected", "“already selected”", "<b>save amount -> HasMoney</b>", "“insert coin first”"],
+                 ["HasMoney", "“can't change item”", "“money already inserted”", "<b>dispense -> Idle</b>"],
+                 ["Dispensing", "“please wait”", "“please wait”", "“already dispensing”"]], [30, 46, 47, 47]),
+          p("This grid is the whole design. Each <b>row</b> is one class. In the if/else version, each <b>column</b> is "
+            "one method full of branches."),
+          callout("Two things in your file to notice: (1) " + C("insertedAmount") + " is saved but never checked "
+                  "against a price, so any amount buys the item. A real machine would compare it and return change. "
+                  "(2) " + C("DispensingState") + " is set and then " + C("reset()") + " runs on the very next line, so its "
+                  "methods never get a chance to run. It only matters if dispensing is slow / " + C("async") +
+                  " (e.g. waiting for a motor).", "warn"),
+          h2("6. TypeScript vs. other OOP languages"),
+          h3("a) States can be plain objects"),
+          p("States usually have no fields of their own, so creating " + C("new IdleState()") + " on every transition "
+            "is wasteful. In TypeScript you can make each state a single shared object:"),
+          code("""
+const Idle: MachineState = {
+  selectItem(ctx, code) { ctx.setSelectedItem(code); ctx.setState(ItemSelected); },
+  insertCoin()          { console.log("Select an item first"); },
+  dispenseItem()        { console.log("Nothing to dispense"); },
+};
+// ItemSelected, HasMoney, Dispensing: same shape, defined once and reused
+""", "State objects instead of classes"),
+          h3("b) For simple cases: a union type + switch"),
+          callout("If the states have little behaviour, TypeScript's union types give you type safety without classes: "
+                  + C("type Status = 'idle' | 'selected' | 'paid'") + ". The compiler warns you if a " + C("switch") +
+                  " misses a case. Java/C# use " + C("enum") + "s for this; Python uses " + C("Enum") + " or "
+                  + C("Literal") + ". For complex machines in JS/TS, the <b>XState</b> library is popular.", "ts"),
+          h3("c) Classes that point at each other"),
+          p("States reference " + C("VendingMachine") + " and the machine references the states. TypeScript and "
+            "Java handle this fine. In Python you'd write the type hint as a string (" + C("'VendingMachine'") +
+            ") because the class isn't defined yet."),
+          table([["", "TypeScript", "Python", "Java / C#"],
+                 ["States as shared objects", "Object literals", "Module-level instances", "Singletons / enum with methods"],
+                 ["Lightweight alternative", "Union type + switch", "Enum + match", "enum + switch"],
+                 ["Library", "XState", "transitions", "Spring Statemachine / Stateless"]], [42, 40, 44, 44]),
+          h2("7. Where it's used in real projects"),
+          table([["Real use", "The states"],
+                 ["Parking slot", "Free -> Reserved -> Occupied -> Free (can't reserve an occupied slot)"],
+                 ["Order / booking status", "Placed -> Paid -> Confirmed -> Completed / Cancelled"],
+                 ["Payment", "Pending -> Authorized -> Captured / Failed / Refunded"],
+                 ["UI data loading", "Idle -> Loading -> Success / Error (what the screen shows)"],
+                 ["Media player", "Stopped, Playing, Paused: the play button acts differently in each"],
+                 ["Documents / PRs", "Draft -> In review -> Approved -> Published"]], [50, 120]),
+          h2("8. When to use it (and when not)"),
+          h3("Use it when"),
+          *bullets(["an object's behaviour <b>depends on what it's currently doing</b>",
+                    "many methods have the same " + C("if (state === ...)") + " checks",
+                    "some actions must be <b>blocked</b> in some states (no refund before payment)",
+                    "you expect to <b>add more states</b> later"]),
+          h3("Avoid it when"),
+          *bullets(["there are only 2 states and a couple of methods: a boolean or a union type is clearer",
+                    "the states don't really change behaviour, they're just a label to display"]),
+          callout("<b>State vs. Strategy:</b> the code looks almost identical (an interface + several classes + a context "
+                  "that delegates). The difference is <i>who switches</i>. In Strategy, the <b>caller</b> picks the algorithm "
+                  "from outside. In State, the <b>states switch themselves</b> as things happen.", "warn"),
+          h2("9. Quick recap"),
+          *bullets(["<b>Goal:</b> same action, different behaviour depending on the current state, without if/else everywhere.",
+                    "<b>How:</b> one class per state; the context forwards actions; states call " + C("setState()") + ".",
+                    "<b>Benefit:</b> add a state by adding a class; illegal actions are handled in one obvious place.",
+                    "<b>TS difference:</b> states can be shared object literals; union types for simple cases."])]
+    return s
+
+
 BASE = OUT
 for folder, fname, fn, title in [("Singleton", "Singleton-Pattern.pdf", singleton, "Singleton Pattern"),
                                  ("Factory Method", "Factory-Method-Pattern.pdf", factory, "Factory Method Pattern"),
                                  ("Strategy", "Strategy-Pattern.pdf", strategy, "Strategy Pattern"),
-                                 ("Observer", "Observer-Pattern.pdf", observer, "Observer Pattern")]:
+                                 ("Observer", "Observer-Pattern.pdf", observer, "Observer Pattern"),
+                                 ("Adapter", "Adapter-Pattern.pdf", adapter, "Adapter Pattern"),
+                                 ("State", "State-Pattern.pdf", state, "State Pattern")]:
     if len(sys.argv) > 2 and folder not in sys.argv[2:]:
         continue   # e.g. `python make_pdfs.py . Observer` builds only that one
     OUT_PATH = os.path.join(BASE, folder, fname)
